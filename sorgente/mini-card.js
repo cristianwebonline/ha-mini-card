@@ -5,11 +5,30 @@
  *  Scegli icona, sensori (potenza/energia/temperatura/umidità) e presa/luce
  *  da accendere: il resto lo fa la card. Gira nel browser, nessun server.
  */
-const MC_VERSION = "1.69.1";
+const MC_VERSION = "1.70.0";
 const MC_CLIMA_MODI = {
   cool: ["Fresco", "mdi:snowflake"], heat: ["Caldo", "mdi:fire"], heat_cool: ["Automatico", "mdi:autorenew"],
   auto: ["Automatico", "mdi:autorenew"], dry: ["Deumidifica", "mdi:water-percent"], fan_only: ["Ventola", "mdi:fan"],
 };
+const MC_CLIMA_VENTOLA = {
+  auto: "Auto", low: "Bassa", middle_low: "Medio-bassa", medium: "Media",
+  middle_high: "Medio-alta", high: "Alta", quiet: "Silenziosa", focus: "Diretta", diffuse: "Diffusa",
+};
+const MC_CLIMA_ALETTE = {
+  on: "Oscilla", swing: "Oscilla", auto: "Auto", top: "In alto", high: "Alta", mid_high: "Medio-alta",
+  mid_low: "Medio-bassa", low: "Bassa", bottom: "In basso", off: "Ferme",
+  both_sides: "Ai lati", left: "Sinistra", forward: "Avanti", right: "Destra",
+};
+const MC_CLIMA_PROGRAMMI = {
+  none: "Nessuno", eco: "Eco", mute: "Silenzioso", eco_mute: "Eco silenzioso",
+  super: "Turbo", boost: "Turbo", comfort: "Comfort", sleep: "Notte", away: "Assente",
+  home: "In casa", activity: "Attività",
+};
+function mcClimaNome(mappa, k) {
+  if (mappa === MC_CLIMA_PROGRAMMI && /^sleep_(\d)$/.test(k)) return "Notte " + k.slice(-1);
+  if (mappa === MC_CLIMA_PROGRAMMI && /^eco_sleep_(\d)$/.test(k)) return "Eco notte " + k.slice(-1);
+  return mappa[k] || String(k).replace(/_/g, " ");
+}
 console.info(`%c MINI-CARD %c v${MC_VERSION} `,
   "color:#0b1f2b;background:#4fd1c5;font-weight:700;border-radius:4px 0 0 4px",
   "color:#d6fbf7;background:#1a1b21;border-radius:0 4px 4px 0");
@@ -2337,6 +2356,10 @@ class MiniCard extends HTMLElement {
       .mc-mt{font-size:16px;font-weight:850;color:var(--mc-ink)}
       .mc-x{width:30px;height:30px;border-radius:50%;border:1px solid var(--mc-stroke);background:rgba(255,255,255,.07);color:var(--mc-ink);font-size:14px;cursor:pointer;flex:0 0 auto}
       .mc-x-abs{position:absolute;top:14px;right:16px;z-index:1}
+      .mc-x-pin{position:sticky;top:4px;height:0;overflow:visible;z-index:8;display:flex;justify-content:flex-end;pointer-events:none}
+      .mc-x-pin .mc-x{pointer-events:auto;width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;
+        background:#262a34;border-color:rgba(255,255,255,.18);box-shadow:0 4px 14px rgba(0,0,0,.35)}
+      .mc.chiaro .mc-x-pin .mc-x{background:#eef2f6;border-color:rgba(15,30,45,.18);color:#12161c;box-shadow:0 4px 14px rgba(15,30,45,.14)}
       .mc-hero{display:flex;flex-direction:column;align-items:center;gap:2px;padding:2px 4px 4px;text-align:center}
       .mc-hero-icon{width:112px;height:112px;margin-bottom:4px}
       .mc-hero-icon .mc-svg{filter:drop-shadow(0 10px 18px rgba(0,0,0,.45))}
@@ -2365,6 +2388,15 @@ class MiniCard extends HTMLElement {
       .mc-cl-modi button{flex:1 1 auto;display:flex;align-items:center;justify-content:center;gap:5px;padding:10px 8px;border-radius:13px;font:inherit;font-size:12px;font-weight:800;cursor:pointer;
         border:1px solid var(--mc-stroke);background:rgba(255,255,255,.05);color:var(--mc-ink)}
       .mc-cl-modi button.sel{background:rgba(71,181,255,.2);border-color:rgba(71,181,255,.6)}
+      .mc-cl-riga{margin-top:12px}
+      .mc-cl-rlab{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--mc-muted);margin-bottom:6px}
+      .mc-cl-scroll{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none;-ms-overflow-style:none}
+      .mc-cl-scroll::-webkit-scrollbar{display:none}
+      .mc-cl-pill{flex:0 0 auto;padding:8px 12px;border-radius:20px;font:inherit;font-size:12px;font-weight:800;white-space:nowrap;cursor:pointer;
+        border:1px solid var(--mc-stroke);background:rgba(255,255,255,.05);color:var(--mc-ink)}
+      .mc-cl-pill.sel{background:rgba(255,176,32,.2);border-color:rgba(255,176,32,.6);color:#ffe9c2}
+      .mc.chiaro .mc-cl-pill{background:rgba(15,30,45,.055);color:#334155}
+      .mc.chiaro .mc-cl-pill.sel{background:rgba(255,176,32,.22);border-color:rgba(180,105,0,.55);color:#7a4a00}
       .mc-cl-timer:not(:empty){margin:10px 0 0;padding:14px;border-radius:18px;border:1px solid var(--mc-stroke);background:rgba(255,255,255,.04);color:var(--mc-ink)}
       .mc-cl-ttit{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800}
       .mc-cl-ttit span{flex:1;min-width:0}
@@ -2652,6 +2684,15 @@ class MiniCard extends HTMLElement {
     const a = c.attributes, f = a.supported_features || 0;
     const acceso = c.state !== "off";
     const modi = (a.hvac_modes || []).filter(x => x !== "off");
+    const vent = (f & 8) ? (a.fan_modes || []) : [];
+    const alette = (f & 32) ? (a.swing_modes || []) : [];
+    const prog = (f & 16) ? (a.preset_modes || []) : [];
+    const riga = (tit, key, attr, vals, att, mappa) => `<div class="mc-cl-riga">
+      <div class="mc-cl-rlab">${tit}</div>
+      <div class="mc-cl-scroll" data-criga="${key}" data-noswipe>${vals.map(v =>
+        `<button type="button" class="mc-cl-pill${v === att ? " sel" : ""}" data-${attr}="${this._esc(v)}">${this._esc(mcClimaNome(mappa, v))}</button>`
+      ).join("")}</div>
+    </div>`;
     const stanza = this._num(this._cfg.temp) ?? a.current_temperature;
     const puoT = (f & 1) && a.temperature != null && acceso && !["fan_only", "dry"].includes(c.state);
     return `<div class="mc-cl-testa">
@@ -2667,7 +2708,10 @@ class MiniCard extends HTMLElement {
       ${modi.length > 1 ? `<div class="mc-cl-modi">${modi.map(k => {
         const m = MC_CLIMA_MODI[k] || [k, "mdi:circle-outline"];
         return `<button type="button" class="${c.state === k ? "sel" : ""}" data-cm="${this._esc(k)}"><ha-icon icon="${m[1]}"></ha-icon>${this._esc(m[0])}</button>`;
-      }).join("")}</div>` : ""}`;
+      }).join("")}</div>` : ""}
+      ${vent.length ? riga("Ventola", "fan", "cfan", vent, a.fan_mode, MC_CLIMA_VENTOLA) : ""}
+      ${alette.length ? riga("Alette", "swing", "cswing", alette, a.swing_mode, MC_CLIMA_ALETTE) : ""}
+      ${prog.length ? riga("Programma", "preset", "cpreset", prog, a.preset_mode, MC_CLIMA_PROGRAMMI) : ""}`;
   }
 
   // Col cloud lo stato torna in ritardo: due tocchi veloci su + devono fare due
@@ -2681,7 +2725,13 @@ class MiniCard extends HTMLElement {
     const box = this.querySelector(".mc-scrim .mc-clima");
     if (!box) return;
     const html = this._climaHTML();
-    if (html !== box._html) { box._html = html; box.innerHTML = html; }
+    if (html !== box._html) {
+      const sc = {};
+      box.querySelectorAll(".mc-cl-scroll").forEach(r => { sc[r.dataset.criga] = r.scrollLeft; });
+      box._html = html;
+      box.innerHTML = html;
+      box.querySelectorAll(".mc-cl-scroll").forEach(r => { if (sc[r.dataset.criga] != null) r.scrollLeft = sc[r.dataset.criga]; });
+    }
     // Il riquadro del timer si ridisegna solo se cambia davvero cosa mostra: col
     // sensore della stanza che si aggiorna spesso, ridisegnarlo a ogni giro
     // cancellerebbe l'orario mentre lo stai scrivendo.
@@ -3273,6 +3323,9 @@ class MiniCard extends HTMLElement {
     if (b.hasAttribute("data-cpower")) { this._climaOnOff(); return; }
     const id = this._cfg.climate;
     if (b.dataset.cm) { this._hass.callService("climate", "set_hvac_mode", { entity_id: id, hvac_mode: b.dataset.cm }); return; }
+    if (b.dataset.cfan) { this._hass.callService("climate", "set_fan_mode", { entity_id: id, fan_mode: b.dataset.cfan }); return; }
+    if (b.dataset.cswing) { this._hass.callService("climate", "set_swing_mode", { entity_id: id, swing_mode: b.dataset.cswing }); return; }
+    if (b.dataset.cpreset) { this._hass.callService("climate", "set_preset_mode", { entity_id: id, preset_mode: b.dataset.cpreset }); return; }
     if (b.dataset.ct) {
       const a = this._clima().attributes;
       // Cristian: + e - vanno sempre di 1 grado intero (23 -> 24), qualunque
@@ -4264,8 +4317,8 @@ class MiniCard extends HTMLElement {
       const chips = this._subParts().map(p => `<div class="mc-chip">${p}</div>`).join("");
 
       const heroHTML = `
+        <div class="mc-x-pin"><button class="mc-x" data-act="close" aria-label="Chiudi">✕</button></div>
         <div class="mc-sheet-handle"></div>
-        <button class="mc-x mc-x-abs" data-act="close">✕</button>
         <div class="mc-hero">
           <div class="${heroIconCls}" data-icon="${this._esc(this._tipoIcona())}">${this._icon()}</div>
           <div class="mc-hero-name">${this._esc(cfg.name)}</div>
