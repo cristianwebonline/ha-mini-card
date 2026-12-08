@@ -5,7 +5,7 @@
  *  Scegli icona, sensori (potenza/energia/temperatura/umidità) e presa/luce
  *  da accendere: il resto lo fa la card. Gira nel browser, nessun server.
  */
-const MC_VERSION = "1.71.0";
+const MC_VERSION = "1.72.0";
 const MC_CLIMA_MODI = {
   cool: ["Fresco", "mdi:snowflake"], heat: ["Caldo", "mdi:fire"], heat_cool: ["Automatico", "mdi:autorenew"],
   auto: ["Automatico", "mdi:autorenew"], dry: ["Deumidifica", "mdi:water-percent"], fan_only: ["Ventola", "mdi:fan"],
@@ -2410,6 +2410,15 @@ class MiniCard extends HTMLElement {
       .mc-cl-tnota,.mc-cl-tmsg{margin-top:8px;font-size:11.5px;font-weight:700;color:var(--mc-muted)}
       .mc.chiaro .mc-cl-timer:not(:empty),.mc.chiaro .mc-cl-timer button,.mc.chiaro .mc-cl-talle input{background:rgba(15,30,45,.055)}
       .mc-cl-avviso{display:flex;gap:8px;align-items:flex-start;font-size:13px;font-weight:700;line-height:1.35}
+      .mc-prog{margin:10px 0 0;padding:14px;border-radius:18px;border:1px solid var(--mc-stroke);background:rgba(255,255,255,.04);color:var(--mc-ink)}
+      .mc-prog .mc-cl-ttit b{font-size:13px}
+      .mc-prog.off .mc-cl-talle{opacity:.5}
+      .mc-prog button{padding:10px 8px;border-radius:12px;font:inherit;font-size:12px;font-weight:800;cursor:pointer;border:1px solid var(--mc-stroke);background:rgba(255,255,255,.06);color:var(--mc-ink)}
+      .mc-prog .mc-prog-sw{flex:0 0 auto;width:46px;height:27px;padding:0;border-radius:14px;position:relative}
+      .mc-prog-sw i{position:absolute;top:3px;left:3px;width:19px;height:19px;border-radius:50%;background:var(--mc-muted);transition:transform .2s,background .2s}
+      .mc-prog .mc-prog-sw.on{background:rgba(52,199,89,.3);border-color:rgba(52,199,89,.6)}
+      .mc-prog-sw.on i{transform:translateX(19px);background:#34c759}
+      .mc.chiaro .mc-prog,.mc.chiaro .mc-prog button:not(.on),.mc.chiaro .mc-prog input{background:rgba(15,30,45,.055)}
       .mc.chiaro .mc-clima,.mc.chiaro .mc-cl-power,.mc.chiaro .mc-cl-temp button,.mc.chiaro .mc-cl-modi button{background:rgba(15,30,45,.055)}
       .mc.chiaro .mc-cl-power.on{background:rgba(220,60,60,.13)}
       .mc.chiaro .mc-cl-modi button.sel{background:rgba(52,140,205,.2)}
@@ -3205,6 +3214,46 @@ class MiniCard extends HTMLElement {
     // se no cancella quello che si sta scrivendo.
     return [puo ? 1 : 0, att ? this._ctOra : "", this._ctMsg || "", this._ctModifica ? 1 : 0,
       att && !this._ctModifica ? this._ctimerFra() : ""].join("|");
+  }
+
+  // ACCENSIONE AUTOMATICA (08/12/26, albero di Natale): programma: {ora:
+  // input_datetime (solo ora), attivo: input_boolean, nota}. L'automazione di
+  // HA legge i due aiutanti; qui si cambiano: ora con «Salva», interruttore
+  // per accendere/spegnere il programma.
+  _progHTML() {
+    const pr = this._cfg.programma;
+    if (!pr || !pr.ora || !this._hass) return "";
+    const o = this._hass.states[pr.ora], a = pr.attivo ? this._hass.states[pr.attivo] : null;
+    if (!o) return "";
+    const ora = String(o.state || "").slice(0, 5);
+    const on = !a || a.state === "on";
+    return `<div class="mc-prog${on ? "" : " off"}">
+      <div class="mc-cl-ttit"><ha-icon icon="mdi:timer-outline"></ha-icon>
+        <span>${this._esc(pr.titolo || "Accensione automatica")}<small>${on ? `Si accende dalle <b>${this._esc(ora)}</b>` : "Spenta: non si accende da sola"}</small></span>
+        ${a ? `<button type="button" class="mc-prog-sw${on ? " on" : ""}" data-prog-sw aria-label="Accensione automatica"><i></i></button>` : ""}</div>
+      <div class="mc-cl-talle"><span>Dalle</span><input type="time" data-prog-ora value="${this._esc(ora)}"><button type="button" data-prog-salva>Salva</button></div>
+      ${pr.nota ? `<div class="mc-cl-tnota">${this._esc(pr.nota)}</div>` : ""}
+      ${this._progMsg ? `<div class="mc-cl-tmsg">${this._esc(this._progMsg)}</div>` : ""}
+    </div>`;
+  }
+
+  async _progTocco(e, ridisegna) {
+    const pr = this._cfg.programma;
+    const b = e.target.closest("button");
+    if (!b || !pr) return;
+    try {
+      if (b.hasAttribute("data-prog-sw") && pr.attivo) {
+        const a = this._hass.states[pr.attivo];
+        await this._hass.callService("input_boolean", a && a.state === "on" ? "turn_off" : "turn_on", { entity_id: pr.attivo });
+        this._progMsg = "";
+      } else if (b.hasAttribute("data-prog-salva")) {
+        const i = this.querySelector(".mc-scrim [data-prog-ora]");
+        if (!i || !i.value) { this._progMsg = "Scrivi prima l'ora."; ridisegna(); return; }
+        await this._hass.callService("input_datetime", "set_datetime", { entity_id: pr.ora, time: i.value.slice(0, 5) + ":00" });
+        this._progMsg = "Salvato ✓";
+      }
+    } catch (err) { this._progMsg = "Non sono riuscito a salvare."; }
+    setTimeout(ridisegna, 600);
   }
 
   _ctimerHTML() {
@@ -4331,6 +4380,7 @@ class MiniCard extends HTMLElement {
         ${this._clima() ? `<div class="mc-clima">${this._climaHTML()}</div>
           <div class="mc-cl-timer">${this._ctimerHTML()}</div>` : ""}
         ${this._luce() ? `<div class="mc-luce">${this._luceHTML()}</div>` : ""}
+        ${this._progHTML()}
         ${this._luciGruppo() ? `<div class="mc-gruppo">${this._gruppoHTML()}</div>` : ""}
         ${this._foto() ? `<div class="mc-foto">${this._fotoHTML()}</div>` : ""}
         ${actions.length ? `<div class="mc-actions-row">${actions.join("")}</div>` : ""}
@@ -4496,6 +4546,7 @@ class MiniCard extends HTMLElement {
         lu.onchange = e => this._luceScorre(e, true);
       }
       if (q(".mc-gruppo")) q(".mc-gruppo").onclick = e => this._gruppoTocco(e);
+      if (q(".mc-prog")) q(".mc-prog").onclick = e => this._progTocco(e, render);
       if (q(".mc-foto")) q(".mc-foto").onclick = e => this._fotoTocco(e);
       if (q('[data-act="presa"]')) q('[data-act="presa"]').onclick = () => this._staccaPresa(close);
       if (q('[data-act="toggle"]')) q('[data-act="toggle"]').onclick = () =>
