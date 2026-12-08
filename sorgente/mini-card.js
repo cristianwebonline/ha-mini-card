@@ -5,7 +5,7 @@
  *  Scegli icona, sensori (potenza/energia/temperatura/umidità) e presa/luce
  *  da accendere: il resto lo fa la card. Gira nel browser, nessun server.
  */
-const MC_VERSION = "1.73.0";
+const MC_VERSION = "1.74.0";
 const MC_CLIMA_MODI = {
   cool: ["Fresco", "mdi:snowflake"], heat: ["Caldo", "mdi:fire"], heat_cool: ["Automatico", "mdi:autorenew"],
   auto: ["Automatico", "mdi:autorenew"], dry: ["Deumidifica", "mdi:water-percent"], fan_only: ["Ventola", "mdi:fan"],
@@ -788,12 +788,17 @@ Object.keys(MC_SVG_OGGETTI).forEach(k => { MC_ICON_RENDER[k] = () => mcNamespace
 // la fiamma compare e tremola nel vetro. Solo icon_type "stufa_pellet".
 const MC_SVG_STUFA = `<svg viewBox="0 0 100 100" class="mc-svg" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="sc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9a5a3a"/><stop offset="1" stop-color="#5a2e1e"/></linearGradient><radialGradient id="sb" cx="50%" cy="65%" r="60%"><stop offset="0" stop-color="#ffb347" stop-opacity=".95"/><stop offset="1" stop-color="#ff5a1f" stop-opacity="0"/></radialGradient><radialGradient id="so" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#000" stop-opacity=".45"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs><ellipse class="mc-glow" cx="50" cy="52" rx="44" ry="42" fill="url(#sb)" opacity="0"/><ellipse cx="50" cy="92" rx="30" ry="4" fill="url(#so)"/><rect x="30" y="86" width="8" height="5" rx="1.5" fill="#3a221a" stroke="#e9c7a3" stroke-width="1"/><rect x="62" y="86" width="8" height="5" rx="1.5" fill="#3a221a" stroke="#e9c7a3" stroke-width="1"/><rect x="22" y="12" width="56" height="76" rx="8" fill="url(#sc)" stroke="#f0d2ae" stroke-width="1.8"/><rect x="20" y="8" width="60" height="9" rx="3.5" fill="#b9774f" stroke="#f0d2ae" stroke-width="1.4"/><rect x="62" y="21" width="10" height="5" rx="1.5" class="mc-sf-led" fill="#4a3a33"/><rect x="31" y="31" width="38" height="40" rx="6" fill="#1b100c" stroke="#f0d2ae" stroke-width="1.6"/><g class="mc-sf-griglia" stroke="#7d6656" stroke-width="2" stroke-linecap="round"><path d="M37 64h26M39 59h22"/></g><ellipse class="mc-sf-brace" cx="50" cy="60" rx="15" ry="9" fill="url(#sb)"/><g class="mc-sf-fiamma"><path d="M50 37c1.4 5-1 8-3.8 10.8C43.4 50.6 41 53.4 41 57.6a9 9 0 0 0 18 0c0-4.2-2.4-6.8-4.2-8.6.2 2.4-.9 4.3-2.7 5 1-5.4-.3-11.4-2.1-17z" fill="#ff7a2a"/><path d="M50 48c.8 2.7-.6 4.2-2 5.7-.9 1-1.5 2.1-1.5 3.5a3.5 3.5 0 0 0 7 0c0-2.1-1.2-3.3-1.8-4.2 0 1.2-.5 2-1.2 2.3.5-2.4-.1-5-.5-7.3z" fill="#ffd23f"/></g><rect x="31" y="76" width="38" height="5" rx="2" fill="#7a4a33" stroke="#f0d2ae" stroke-width="1"/></svg>`;
 MC_ICON_RENDER.stufa_pellet = () => mcNamespaceCustomSvg(MC_SVG_STUFA);
+// SPLIT DEL CONDIZIONATORE (08/12/26): unità a muro bianca col bordo chiaro e la
+// spia; quando lavora davvero (classe «aria») escono le onde d'aria dalla
+// feritoia, del colore del modo (data-sp), alla velocità della ventola.
+const MC_SVG_SPLIT = `<svg viewBox="2 10 96 86" class="mc-svg" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="so" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#000" stop-opacity=".4"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs><ellipse cx="50" cy="48" rx="45" ry="5" fill="url(#so)"/><rect x="6" y="14" width="88" height="32" rx="9" fill="#f2f5f8" stroke="#ffffff" stroke-width="2"/><rect x="6" y="14" width="88" height="32" rx="9" fill="none" stroke="#9aa7b4" stroke-width="1.2"/><path d="M11 36h78" stroke="#c9d2db" stroke-width="1.4"/><path class="mc-sp-flap" d="M15 41.5h70" stroke="#7f8b97" stroke-width="3" stroke-linecap="round"/><circle class="mc-sp-led" cx="83" cy="23" r="2.8" fill="#9aa7b4"/><rect x="15" y="21" width="34" height="2.6" rx="1.3" fill="#d5dde5"/><g class="mc-sp-aria" fill="none" stroke-linecap="round" stroke-width="3.6"><path class="mc-sp-onda o1" d="M22 52c5 6-3 10 2 16s-2 11 3 17"/><path class="mc-sp-onda o2" d="M50 52c5 6-3 10 2 16s-2 11 3 17"/><path class="mc-sp-onda o3" d="M78 52c5 6-3 10 2 16s-2 11 3 17"/><g class="mc-sp-gocce"><path d="M36 64c0 0-3.5 4.5-3.5 7a3.5 3.5 0 0 0 7 0c0-2.5-3.5-7-3.5-7z"/><path d="M64 72c0 0-3.5 4.5-3.5 7a3.5 3.5 0 0 0 7 0c0-2.5-3.5-7-3.5-7z"/></g></g></svg>`;
+MC_ICON_RENDER.split = () => mcNamespaceCustomSvg(MC_SVG_SPLIT);
 Object.assign(MC_ICON_LABELS, {
   presa: "Presa", ciabatta: "Ciabatta", lampadina: "Luce", led: "Striscia LED", luci_esterne: "Luci esterne",
   stampante3d: "Stampante 3D", caffe: "Caffè", echo: "Alexa", cassa: "Cassa", bt: "Cassa Bluetooth",
   gamepad: "Console", tablet: "Tablet", orologio: "Orologio", caricatore: "Caricatore", usb: "USB",
   broadlink: "Broadlink", scaldaletto: "Scaldaletto", stufetta: "Stufetta", telecamera: "Telecamera", irrigatore: "Irrigatore",
-  stufa_pellet: "Stufa a pellet",
+  stufa_pellet: "Stufa a pellet", split: "Condizionatore (split)",
 });
 
 // L'ICONA SI SCEGLIE DAL NOME, OGNI VOLTA CHE SI DISEGNA (non solo mentre si
@@ -2631,6 +2636,30 @@ class MiniCard extends HTMLElement {
       @keyframes mc-sf-flick{0%,100%{transform:scale(1,1) rotate(0)}25%{transform:scale(1.05,1.1) rotate(-3deg)}
         50%{transform:scale(.96,.94) rotate(2deg)}75%{transform:scale(1.03,1.06) rotate(-1deg)}}
       @keyframes mc-sf-brace{0%,100%{opacity:.9}50%{opacity:.6}}
+      /* Split: aria solo quando lavora davvero (classe «aria»); colore dal modo. */
+      .mc-sp-aria{opacity:0;stroke:var(--mc-sp-c,#4fc3f7);fill:none;transition:opacity .4s}
+      .mc-sp-gocce{display:none;fill:var(--mc-sp-c,#9bdcff);stroke:none}
+      .mc-card[data-sp="dry"] .mc-sp-gocce{display:inline}
+      .mc-card[data-sp="cool"]{--mc-sp-c:#4fc3f7}
+      .mc-card[data-sp="heat"]{--mc-sp-c:#ff7a3d}
+      .mc-card[data-sp="dry"]{--mc-sp-c:#9bdcff}
+      .mc-card[data-sp="fan_only"]{--mc-sp-c:#e5e7eb}
+      .mc-card[data-sp="auto"],.mc-card[data-sp="heat_cool"]{--mc-sp-c:#5bd18a}
+      .mc.chiaro .mc-card[data-sp="fan_only"]{--mc-sp-c:#64748b}
+      .mc-card.aria .mc-sp-aria{opacity:1}
+      .mc-card.aria .mc-sp-onda{animation:mc-sp-soffio var(--mc-sp-dur,1.5s) linear infinite;transform-box:fill-box;transform-origin:50% 0}
+      .mc-card.aria .mc-sp-onda.o1{animation-delay:calc(var(--mc-sp-dur,1.5s) * -.33)}
+      .mc-card.aria .mc-sp-onda.o3{animation-delay:calc(var(--mc-sp-dur,1.5s) * -.66)}
+      .mc-card.aria .mc-sp-onda.o1{--mc-sp-dx:-5px}
+      .mc-card.aria .mc-sp-onda.o3{--mc-sp-dx:5px}
+      .mc-card.aria .mc-sp-gocce{animation:mc-sp-gocce calc(var(--mc-sp-dur,1.5s) * 1.6) ease-in infinite}
+      .mc-card.spattesa .mc-sp-aria{opacity:.18}
+      .mc-card.aria .mc-sp-led,.mc-card.spattesa .mc-sp-led{fill:var(--mc-sp-c,#4fc3f7)}
+      @keyframes mc-sp-soffio{0%{opacity:0;transform:translate(0,-6px) scaleY(.6)}25%{opacity:.95}
+        100%{opacity:0;transform:translate(var(--mc-sp-dx,0),10px) scaleY(1.1)}}
+      @keyframes mc-sp-gocce{0%{opacity:0;transform:translateY(-6px)}30%{opacity:1}100%{opacity:0;transform:translateY(12px)}}
+      .mc-card.split .mc-state{font-size:11px;font-weight:800}
+      .mc-card.split .mc-sub{font-size:11px;font-weight:700}
       .mc-card.stufa .mc-state{font-size:11px;font-weight:800}
       .mc-card.stufa .mc-sub{font-size:11px;font-weight:700}
       @media(prefers-reduced-motion:reduce){.mc *{animation:none!important}}
@@ -4326,6 +4355,43 @@ class MiniCard extends HTMLElement {
       sub2.hidden = !pezzi.length; sub2.textContent = pezzi.join(" · ");
       this._el.querySelector('[data-role="metricwrap"]').hidden = true;
     } else this._el.classList.remove("brucia");
+    // SPLIT (08/12/26): split: {soglia?} — lavora = presa accesa, clima non spento,
+    // watt sopra soglia (60 W; in sola ventola 15 W). Acceso ma sotto soglia = «in attesa».
+    const spl = cfg.split;
+    this._el.classList.toggle("split", !!spl);
+    if (spl) {
+      const cl = this._clima(), wNow = this._num(cfg.power);
+      const presaOn = !sw || sw.state === "on";
+      const modo = cl ? cl.state : "off";
+      const accesoCl = cl && !["off", "unavailable", "unknown"].includes(modo);
+      const sog = modo === "fan_only" ? 15 : (parseFloat(spl.soglia) || 60);
+      const lavora = presaOn && accesoCl && (wNow == null || wNow > sog);
+      const attesa = presaOn && accesoCl && !lavora;
+      this._el.classList.toggle("aria", !!lavora);
+      this._el.classList.toggle("spattesa", !!attesa);
+      if (accesoCl) this._el.dataset.sp = modo; else delete this._el.dataset.sp;
+      const fan = cl && cl.attributes.fan_mode;
+      const DUR = { low: 2.2, quiet: 2.4, middle_low: 1.8, medium: 1.5, mid: 1.5, middle_high: 1.2, high: 0.95, turbo: 0.8, strong: 0.8, auto: 1.5 };
+      this._el.style.setProperty("--mc-sp-dur", (DUR[fan] || 1.5) + "s");
+      const f1 = x => (Math.round(Number(x) * 10) / 10).toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+      const vol = cl ? cl.attributes.temperature : null;
+      let r1;
+      if (!presaOn) r1 = "Presa staccata";
+      else if (!cl || modo === "unavailable" || modo === "unknown") r1 = "Non risponde";
+      else if (!accesoCl) r1 = "Spento";
+      else {
+        r1 = [(MC_CLIMA_MODI[modo] || [modo])[0], vol != null ? f1(vol).replace(",0", "") + "°" : null,
+          attesa ? "in attesa" : fan ? "ventola " + String(MC_CLIMA_VENTOLA[fan] || fan).toLowerCase() : null].filter(Boolean).join(" · ");
+      }
+      this._el.querySelector('[data-role="state"]').textContent = r1;
+      const tS = this._num(cfg.temp) ?? (cl ? cl.attributes.current_temperature : null);
+      const pz = [];
+      if (tS != null) pz.push("stanza " + f1(tS) + "°" + (accesoCl && vol != null ? " → " + f1(vol) + "°" : ""));
+      if (wNow != null && wNow > 0) pz.push(Math.round(wNow) + " W");
+      const sb = this._el.querySelector('[data-role="sub"]');
+      sb.hidden = !pz.length; sb.textContent = pz.join(" · ");
+      this._el.querySelector('[data-role="metricwrap"]').hidden = true;
+    } else { this._el.classList.remove("aria", "spattesa"); delete this._el.dataset.sp; }
     // nascondi_stato: la riga sotto la pillola diceva la stessa cosa (albero di Natale).
     if (cfg.nascondi_stato) this._el.querySelector('[data-role="state"]').hidden = true;
 
