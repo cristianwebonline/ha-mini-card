@@ -5,7 +5,7 @@
  *  Scegli icona, sensori (potenza/energia/temperatura/umidità) e presa/luce
  *  da accendere: il resto lo fa la card. Gira nel browser, nessun server.
  */
-const MC_VERSION = "1.70.0";
+const MC_VERSION = "1.71.0";
 const MC_CLIMA_MODI = {
   cool: ["Fresco", "mdi:snowflake"], heat: ["Caldo", "mdi:fire"], heat_cool: ["Automatico", "mdi:autorenew"],
   auto: ["Automatico", "mdi:autorenew"], dry: ["Deumidifica", "mdi:water-percent"], fan_only: ["Ventola", "mdi:fan"],
@@ -2642,6 +2642,10 @@ class MiniCard extends HTMLElement {
       if (e.target.closest('[data-role="badge"]') || e.target.closest('[data-role="info"]')
         || e.target.closest('[data-role="timer"]')) return;
       if (this._cfg.path) { this._navigate(this._cfg.path); return; }
+      // apri: "scheda" (08/12/26, stufa pellet sala): il tocco chiede la scheda
+      // dell'apparecchio; dentro Faber Home la intercetta il pannello e porta
+      // alla SUA card Faber (mai la scheda di serie di HA).
+      if (this._cfg.apri === "scheda") { this._openMoreInfo(); return; }
       this._openImmersive();
     });
     const badge = this._el.querySelector('[data-role="badge"]');
