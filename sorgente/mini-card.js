@@ -5,7 +5,7 @@
  *  Scegli icona, sensori (potenza/energia/temperatura/umidità) e presa/luce
  *  da accendere: il resto lo fa la card. Gira nel browser, nessun server.
  */
-const MC_VERSION = "1.74.0";
+const MC_VERSION = "1.75.0";
 const MC_CLIMA_MODI = {
   cool: ["Fresco", "mdi:snowflake"], heat: ["Caldo", "mdi:fire"], heat_cool: ["Automatico", "mdi:autorenew"],
   auto: ["Automatico", "mdi:autorenew"], dry: ["Deumidifica", "mdi:water-percent"], fan_only: ["Ventola", "mdi:fan"],
@@ -2408,7 +2408,7 @@ class MiniCard extends HTMLElement {
       .mc-cl-pill.sel{background:rgba(255,176,32,.2);border-color:rgba(255,176,32,.6);color:#ffe9c2}
       .mc.chiaro .mc-cl-pill{background:rgba(15,30,45,.055);color:#334155}
       .mc.chiaro .mc-cl-pill.sel{background:rgba(255,176,32,.22);border-color:rgba(180,105,0,.55);color:#7a4a00}
-      .mc-cl-timer:not(:empty){margin:10px 0 0;padding:14px;border-radius:18px;border:1px solid var(--mc-stroke);background:rgba(255,255,255,.04);color:var(--mc-ink)}
+      .mc-cl-timer:not(:empty),.mc-dtimer{margin:10px 0 0;padding:14px;border-radius:18px;border:1px solid var(--mc-stroke);background:rgba(255,255,255,.04);color:var(--mc-ink)}
       .mc-cl-ttit{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800}
       .mc-cl-ttit span{flex:1;min-width:0}
       .mc-cl-ttit b{font-size:17px;font-weight:850}
@@ -2417,9 +2417,9 @@ class MiniCard extends HTMLElement {
       .mc-cl-tfra{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:10px}
       .mc-cl-talle{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;margin-top:9px;font-size:12.5px;font-weight:800}
       .mc-cl-talle input{width:100%;min-width:0;box-sizing:border-box;padding:9px 8px;border-radius:12px;font:inherit;border:1px solid var(--mc-stroke);background:rgba(255,255,255,.06);color:var(--mc-ink)}
-      .mc-cl-timer button{padding:10px 8px;border-radius:12px;font:inherit;font-size:12px;font-weight:800;cursor:pointer;border:1px solid var(--mc-stroke);background:rgba(255,255,255,.06);color:var(--mc-ink)}
+      .mc-cl-timer button,.mc-dtimer button{padding:10px 8px;border-radius:12px;font:inherit;font-size:12px;font-weight:800;cursor:pointer;border:1px solid var(--mc-stroke);background:rgba(255,255,255,.06);color:var(--mc-ink)}
       .mc-cl-tnota,.mc-cl-tmsg{margin-top:8px;font-size:11.5px;font-weight:700;color:var(--mc-muted)}
-      .mc.chiaro .mc-cl-timer:not(:empty),.mc.chiaro .mc-cl-timer button,.mc.chiaro .mc-cl-talle input{background:rgba(15,30,45,.055)}
+      .mc.chiaro .mc-cl-timer:not(:empty),.mc.chiaro .mc-cl-timer button,.mc.chiaro .mc-dtimer,.mc.chiaro .mc-dtimer button,.mc.chiaro .mc-cl-talle input{background:rgba(15,30,45,.055)}
       .mc-cl-avviso{display:flex;gap:8px;align-items:flex-start;font-size:13px;font-weight:700;line-height:1.35}
       .mc-prog{margin:10px 0 0;padding:14px;border-radius:18px;border:1px solid var(--mc-stroke);background:rgba(255,255,255,.04);color:var(--mc-ink)}
       .mc-prog .mc-cl-ttit b{font-size:13px}
@@ -3262,6 +3262,106 @@ class MiniCard extends HTMLElement {
     // se no cancella quello che si sta scrivendo.
     return [puo ? 1 : 0, att ? this._ctOra : "", this._ctMsg || "", this._ctModifica ? 1 : 0,
       att && !this._ctModifica ? this._ctimerFra() : ""].join("|");
+  }
+
+  // TIMER NEL FOGLIO (23/12/26, Scaldaletto: «sulla card manca il timer»).
+  // Con mostra_timer l'orologino sulla tessera c'era, ma toccando la tessera
+  // si apre il foglio e li il timer non c'era. Qui: 30 min / 1 / 2 / 3 ore o
+  // «Spegni alle», con la STESSA automazione «una volta» dell'orologino
+  // (mini_card_once_off_<presa>), cosi i due posti dicono la stessa cosa.
+  _dtimerVede() { return !!(this._cfg.switch && this._cfg.mostra_timer && !this._clima() && !this._eValvola()); }
+
+  _dtimerAttivo() {
+    if (!this._dtOra || !this._hass) return false;
+    const e = this._timerEntita("once_off");
+    return !e || this._hass.states[e].state === "on";
+  }
+
+  async _dtimerLeggi() {
+    const c = await this._leggiTimer("once_off");
+    this._dtOra = this._primoOrario(c) || null;
+    if (this._dtRidisegna) this._dtRidisegna();
+  }
+
+  _dtimerFra() {
+    const [h, m] = String(this._dtOra || "0:0").split(":").map(Number);
+    const ora = new Date(), t = new Date(ora);
+    t.setHours(h, m, 0, 0);
+    if (t <= ora) t.setDate(t.getDate() + 1);
+    const n = Math.round((t - ora) / 60000);
+    if (n < 1) return "tra meno di un minuto";
+    if (n < 60) return "tra " + n + " min";
+    const r = n % 60;
+    return "tra " + Math.floor(n / 60) + " h" + (r ? " " + String(r).padStart(2, "0") : "");
+  }
+
+  _dtimerHTML() {
+    const msg = this._dtMsg ? `<div class="mc-cl-tmsg">${this._esc(this._dtMsg)}</div>` : "";
+    if (this._dtScrivo) return `<div class="mc-cl-ttit"><ha-icon icon="mdi:timer-outline"></ha-icon><span>Imposto il timer…</span></div>`;
+    const attivo = this._dtimerAttivo();
+    if (attivo && !this._dtModifica) {
+      return `<div class="mc-cl-ttit"><ha-icon icon="mdi:timer-outline"></ha-icon><span>Si spegne alle <b>${this._esc(this._dtOra)}</b>
+        <small>${this._esc(this._dtimerFra())}</small></span></div>
+        <div class="mc-cl-tazioni"><button type="button" data-dmodifica>Cambia</button><button type="button" data-dannulla>Annulla il timer</button></div>${msg}`;
+    }
+    const acceso = this._hass && this._hass.states[this._cfg.switch] && this._acceso(this._hass.states[this._cfg.switch]);
+    return `<div class="mc-cl-ttit"><ha-icon icon="mdi:timer-outline"></ha-icon><span>${attivo ? `Sposta il timer delle <b>${this._esc(this._dtOra)}</b>` : "Timer di spegnimento"}</span>
+        ${attivo ? `<button type="button" data-dresta>Lascia così</button>` : ""}</div>
+      <div class="mc-cl-tfra">${[[30, "30 min"], [60, "1 ora"], [120, "2 ore"], [180, "3 ore"]].map(([m, t]) =>
+        `<button type="button" data-dfra="${m}">${t}</button>`).join("")}</div>
+      <div class="mc-cl-talle"><span>Spegni alle</span><input type="time" data-dora value="${attivo ? this._esc(this._dtOra) : ""}"><button type="button" data-dalle>Imposta</button></div>
+      <div class="mc-cl-tnota">${acceso ? "Spegne una volta sola, poi il timer si toglie da solo." : "Adesso è spento: il timer lo spegne a quell'ora se nel frattempo lo accendi."}</div>${msg}`;
+  }
+
+  _dtimerTocco(e) {
+    const b = e.target.closest("button");
+    if (!b) return;
+    const ridisegna = () => { if (this._dtRidisegna) this._dtRidisegna(); };
+    if (b.hasAttribute("data-dannulla")) { this._dtimerImposta(""); return; }
+    if (b.hasAttribute("data-dmodifica")) { this._dtModifica = true; ridisegna(); return; }
+    if (b.hasAttribute("data-dresta")) { this._dtModifica = false; ridisegna(); return; }
+    if (b.dataset.dfra) {
+      const d = new Date(Date.now() + parseInt(b.dataset.dfra, 10) * 60000);
+      this._dtimerImposta(String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"));
+      return;
+    }
+    if (b.hasAttribute("data-dalle")) {
+      const i = this.querySelector(".mc-scrim [data-dora]");
+      if (i && i.value) this._dtimerImposta(i.value.slice(0, 5));
+      else { this._dtMsg = "Scrivi prima l'ora."; ridisegna(); }
+    }
+  }
+
+  // ora "" = annulla. Un'automazione gia scattata resta SPENTA anche dopo la
+  // riscrittura (HA rimette lo stato di prima): va riaccesa e ricontrollata,
+  // se no l'orario resta scritto ma non scatta (08/12/26, timer stufa).
+  async _dtimerImposta(ora) {
+    const ridisegna = () => { if (this._dtRidisegna) this._dtRidisegna(); };
+    const prima = this._dtOra;
+    this._dtMsg = ""; this._dtScrivo = true; ridisegna();
+    try {
+      await this._scriviSingolo("once_off", ora);
+      if (!ora) {
+        this._dtOra = null; this._dtMsg = "Timer annullato.";
+      } else {
+        let accesa = 0;
+        for (let k = 0; k < 10 && accesa < 2; k++) {
+          await new Promise(r => setTimeout(r, 1200));
+          const ent = this._timerEntita("once_off");
+          if (!ent) continue;
+          if (this._hass.states[ent].state === "on") accesa++;
+          else { accesa = 0; await this._hass.callService("automation", "turn_on", { entity_id: ent }); }
+        }
+        if (accesa < 2) throw new Error("non resta accesa");
+        this._dtOra = ora; this._dtMsg = "";
+      }
+      this._dtModifica = false;
+    } catch (err) {
+      this._dtOra = prima;
+      this._dtMsg = ora ? "Non sono riuscito a impostare il timer." : "Non sono riuscito ad annullare il timer.";
+    }
+    this._dtScrivo = false;
+    ridisegna();
   }
 
   // ACCENSIONE AUTOMATICA (08/12/26, albero di Natale): programma: {ora:
@@ -4440,11 +4540,13 @@ class MiniCard extends HTMLElement {
     let ov = this.querySelector(".mc-scrim");
     if (!ov) { ov = document.createElement("div"); ov.className = "mc-scrim"; this.querySelector(".mc").appendChild(ov); }
     if (this._clima()) this._ctimerLeggi();
+    if (this._dtimerVede()) { this._dtMsg = ""; this._dtimerLeggi(); }
     let period = "7";
     // null = nessun giorno scelto a mano -> mostra "Oggi" (l'ultima barra).
     let selectedIdx = null;
     let vista = "storico";
     const render = () => {
+      this._dtRidisegna = render;
       const on = this._isOn();
       const st = this._stato();
       const heroIconCls = "mc-hero-icon mc-card" + (cfg.mode === "room" ? " mc-hero-icon-room" : "")
@@ -4505,6 +4607,7 @@ class MiniCard extends HTMLElement {
           <div class="mc-cl-timer">${this._ctimerHTML()}</div>` : ""}
         ${this._luce() ? `<div class="mc-luce">${this._luceHTML()}</div>` : ""}
         ${this._progHTML()}
+        ${this._dtimerVede() ? `<div class="mc-dtimer">${this._dtimerHTML()}</div>` : ""}
         ${this._luciGruppo() ? `<div class="mc-gruppo">${this._gruppoHTML()}</div>` : ""}
         ${this._foto() ? `<div class="mc-foto">${this._fotoHTML()}</div>` : ""}
         ${actions.length ? `<div class="mc-actions-row">${actions.join("")}</div>` : ""}
@@ -4671,6 +4774,7 @@ class MiniCard extends HTMLElement {
       }
       if (q(".mc-gruppo")) q(".mc-gruppo").onclick = e => this._gruppoTocco(e);
       if (q(".mc-prog")) q(".mc-prog").onclick = e => this._progTocco(e, render);
+      if (q(".mc-dtimer")) q(".mc-dtimer").onclick = e => this._dtimerTocco(e);
       if (q(".mc-foto")) q(".mc-foto").onclick = e => this._fotoTocco(e);
       if (q('[data-act="presa"]')) q('[data-act="presa"]').onclick = () => this._staccaPresa(close);
       if (q('[data-act="toggle"]')) q('[data-act="toggle"]').onclick = () =>
